@@ -3,8 +3,8 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Spt.Config;
-using SPTarkov.Server.Core.Models.Utils;
-using SPTarkov.Server.Core.Services;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Utils.Cloners;
 
 namespace AES_Trader
@@ -12,12 +12,12 @@ namespace AES_Trader
     /// <summary>
     /// We inject this class into 'AddTraderWithDynamicAssorts' to help us with adding the new trader into the server
     /// </summary>
-    [Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 1)]
+    [Injectable(InjectionType.Singleton)]
     public class AddCustomTraderHelper(
         ISptLogger<AddCustomTraderHelper> logger,
         ICloner cloner,
-        DatabaseService databaseService,
-        LocaleService localeService)
+        TradersTable tradersTable,
+        LocaleTable localeTable)
     {
 
         /// <summary>
@@ -61,17 +61,18 @@ namespace AES_Trader
                 QuestAssort = new() // quest assort is empty as trader has no assorts unlocked by quests
                 {
                     // We create 3 empty arrays, one for each of the main statuses that are possible
-                    { "Started", new() },
-                    { "Success", new() },
-                    { "Fail", new() }
+                    // Keys must be lowercase: WTT-CommonLib's quest assorts use "started"/"success"/"fail"
+                    { "started", new() },
+                    { "success", new() },
+                    { "fail", new() }
                 },
                 Dialogue = []
             };
 
             // Add the new trader id and data to the server
-            if (!databaseService.GetTables().Traders.TryAdd(traderDetailsToAdd.Id, traderDataToAdd))
+            if (!tradersTable.TryAdd(traderDetailsToAdd.Id, traderDataToAdd))
             {
-                //Failed to add trader!
+                logger.Warning($"[AES] Trader {traderDetailsToAdd.Id} already exists in the database, skipping");
             }
         }
 
@@ -84,7 +85,7 @@ namespace AES_Trader
         public void AddTraderToLocales(TraderBase baseJson, string firstName, string description)
         {
             // For each language, add locale for the new trader
-            var locales = databaseService.GetTables().Locales.Global;
+            var locales = localeTable.Global;
             var newTraderId = baseJson.Id;
             var fullName = baseJson.Name;
             var nickName = baseJson.Nickname;
@@ -96,11 +97,17 @@ namespace AES_Trader
                 // The transformer will make sure that each time the locales are requested, the ones added below are included
                 localeKvP.AddTransformer(lazyloadedLocaleData =>
                 {
-                    lazyloadedLocaleData.Add($"{newTraderId} FullName", fullName);
-                    lazyloadedLocaleData.Add($"{newTraderId} FirstName", firstName);
-                    lazyloadedLocaleData.Add($"{newTraderId} Nickname", nickName);
-                    lazyloadedLocaleData.Add($"{newTraderId} Location", location);
-                    lazyloadedLocaleData.Add($"{newTraderId} Description", description);
+                    if (lazyloadedLocaleData is null)
+                    {
+                        return lazyloadedLocaleData;
+                    }
+
+                    // Indexer instead of Add: the transformer may run more than once on the same dictionary
+                    lazyloadedLocaleData[$"{newTraderId} FullName"] = fullName;
+                    lazyloadedLocaleData[$"{newTraderId} FirstName"] = firstName;
+                    lazyloadedLocaleData[$"{newTraderId} Nickname"] = nickName;
+                    lazyloadedLocaleData[$"{newTraderId} Location"] = location;
+                    lazyloadedLocaleData[$"{newTraderId} Description"] = description;
                     return lazyloadedLocaleData;
                 });
             }
@@ -113,7 +120,7 @@ namespace AES_Trader
         /// <param name="newAssorts">new assorts we want to add</param>
         public void OverwriteTraderAssort(string traderId, TraderAssort newAssorts)
         {
-            if (!databaseService.GetTables().Traders.TryGetValue(traderId, out var traderToEdit))
+            if (!tradersTable.TryGetValue(traderId, out var traderToEdit))
             {
                 logger.Warning($"Unable to update assorts for trader: {traderId}, they couldn't be found on the server");
 

@@ -8,7 +8,7 @@ Custom trader and quest mod for SPT, featuring Anastasia, Evelyn and Svetlana.
 - `AddCustomTraderHelper.cs`: trader database and localization helpers.
 - `db/`: trader data, quest definitions, images and translated game text.
 
-The current repository metadata declares AES **0.7.9** for SPT **~4.0.0**. It uses **WTT-CommonLib**; VCQL is no longer required by the C# rewrite. This historical branch is distinct from the newer local SPT 4.1.3 port.
+The current repository metadata declares AES **0.7.9** for SPT **~4.1.0** (built and checked against 4.1.6). It requires **WTT-CommonLib 3.x** (the SPT 4.1 line); VCQL is not required.
 
 ## Installation
 
@@ -18,4 +18,16 @@ Use the [published releases](https://github.com/Dono1402/AES/releases) and match
 
 Technical documentation, identifiers and comments use English. Language-specific quest and game localization files intentionally retain their respective languages. Do not replace localization data with English-only text.
 
-This repository contains source files and resources, but no versioned `.csproj` or complete build environment; it does not provide a reproducible standalone build command. Adding documentation does not rebuild or republish a mod package.
+## Building
+
+The SPT 4.1 server libraries and WTT-ServerCommonLib come from NuGet, so no local SPT install is needed. You need the .NET 10 SDK.
+
+```bash
+# Writes dist/AES-<version>-SPT-4.1.6.zip containing SPT/user/mods/AES (AES.dll + db/)
+dotnet build AES.csproj -c Release
+
+# Optional: also copy straight into a local install
+dotnet build AES.csproj -c Release -p:SPT_DIR="C:/SPT/SPT"
+```
+
+AES is server-only; there is no BepInEx client plugin. WTT-CommonLib must be installed separately (server and client parts).
