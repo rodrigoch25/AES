@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AES_Trader</RootNamespace>
+    <AssemblyName>AES</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Library</OutputType>
+    <Version>0.7.9</Version>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DistDir>$(MSBuildProjectDirectory)/dist</DistDir>
+    <ZipDir>$(DistDir)/zip</ZipDir>
+    <ModDir>$(ZipDir)/SPT/user/mods/AES</ModDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="dist/**;bin/**;obj/**" />
+    <None Remove="dist/**;bin/**;obj/**" />
+  </ItemGroup>
+
+  <!-- SPT 4.1 publishes its server libraries as SPTushonka.* (assemblies and namespaces are still SPTarkov.*). -->
+  <ItemGroup>
+    <PackageReference Include="SPTushonka.Server.Core" Version="4.1.6" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.DI" Version="4.1.6" ExcludeAssets="runtime" />
+    <PackageReference Include="SPTushonka.Common" Version="4.1.6" ExcludeAssets="runtime" />
+    <!-- WTT-CommonLib 3.x is the SPT 4.1 line; it ships as its own mod, so don't copy it. -->
+    <PackageReference Include="WTT-ServerCommonLib" Version="3.0.8" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ModDbFiles Include="$(MSBuildProjectDirectory)/db/**/*" />
+  </ItemGroup>
+
+  <!-- Release: dist/zip/SPT/user/mods/AES (AES.dll + db/) and dist/AES-<version>-SPT-4.1.6.zip -->
+  <Target Name="BuildDist" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <RemoveDir Directories="$(DistDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModDir)" />
+    <Copy SourceFiles="@(ModDbFiles)" DestinationFolder="$(ModDir)/db/%(RecursiveDir)" />
+    <ZipDirectory SourceDirectory="$(ZipDir)" DestinationFile="$(DistDir)/AES-$(Version)-SPT-4.1.6.zip" Overwrite="true" />
+  </Target>
+
+  <!-- Optional: deploy straight into a local install (dotnet build -c Release -p:SPT_DIR="C:\SPT\SPT") -->
+  <Target Name="DeployMod" AfterTargets="Build" Condition="'$(SPT_DIR)' != ''">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SPT_DIR)/user/mods/AES" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ModDbFiles)" DestinationFolder="$(SPT_DIR)/user/mods/AES/db/%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
